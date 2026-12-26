@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function userProfile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function approvedStaff() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && userProfile().active == true; }
+    function admin() { return approvedStaff() && userProfile().role == 'admin'; }
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || admin());
+      allow create, update, delete: if admin();
+    }
+    match /{collection}/{doc} {
+      allow read: if approvedStaff() && collection in ['students','attendance','exams','teachers','announcements'];
+      allow create, update: if approvedStaff() && collection in ['students','attendance','exams','teachers','announcements'];
+      allow delete: if admin();
+    }
+  }
+}
